@@ -225,6 +225,7 @@ private fun BeatriceHome() {
 
     var showConversation by remember { mutableStateOf(false) }
     var showDailyTraining by remember { mutableStateOf(false) }
+    var dailyTrainingContinueToVocabulary by remember { mutableStateOf(false) }
     var dailyTrainingReturnToOverview by remember { mutableStateOf(false) }
     var showPlacementAssessment by remember { mutableStateOf(false) }
     var showLearningOverview by remember { mutableStateOf(false) }
@@ -287,6 +288,7 @@ private fun BeatriceHome() {
         courseOpenedFromOverview = false
         showConversation = false
         showDailyTraining = false
+        dailyTrainingContinueToVocabulary = false
         dailyTrainingReturnToOverview = false
         showPlacementAssessment = false
         showLearningOverview = false
@@ -484,16 +486,33 @@ private fun BeatriceHome() {
         DailyTrainingScreen(
             onBack = {
                 showDailyTraining = false
+                dailyTrainingContinueToVocabulary = false
                 if (dailyTrainingReturnToOverview) {
                     dailyTrainingReturnToOverview = false
                     showLearningOverview = true
                 }
             },
-            onHome = { navigateHome() },
+            onHome = {
+                dailyTrainingContinueToVocabulary = false
+                navigateHome()
+            },
             onComplete = { score, total ->
                 CourseResultStore.save(context, "daily_training", score, total)
                 recordScore(score, total, "daily_training")
-            }
+            },
+            onContinueToVocabulary = if (dailyTrainingContinueToVocabulary) {
+                {
+                    showDailyTraining = false
+                    dailyTrainingContinueToVocabulary = false
+                    saveLastActivity("vocabulary-drill", "vocabulary-frequency-drill", "Dril nejpoužívanějších slov")
+                    vocabularyDrillVerbsOnly = false
+                    vocabularyDrillOpenedFromHub = false
+                    vocabularyDrillOpenedFromRootLibrary = false
+                    vocabularyDrillOpenedFromVerbLibrary = false
+                    vocabularyDrillOpenedFromDailyPlan = true
+                    showVocabularyDrill = true
+                }
+            } else null
         )
         return
     }
@@ -984,17 +1003,9 @@ private fun BeatriceHome() {
                                     dailyStudyPlanProgress = DailyStudyPlanStore.loadProgress(context)
                                 },
                                 onStartDrill = {
-                                    saveLastActivity(
-                                        "vocabulary-drill",
-                                        "vocabulary-frequency-drill",
-                                        "Dril nejpoužívanějších slov"
-                                    )
-                                    vocabularyDrillVerbsOnly = false
-                                    vocabularyDrillOpenedFromHub = false
-                                    vocabularyDrillOpenedFromRootLibrary = false
-                                    vocabularyDrillOpenedFromVerbLibrary = false
-                                    vocabularyDrillOpenedFromDailyPlan = true
-                                    showVocabularyDrill = true
+                                    dailyTrainingContinueToVocabulary = dailyStudyPlanProgress.remainingToday > 0
+                                    saveLastActivity("daily-training", "daily-training", "Můj dnešní trénink")
+                                    showDailyTraining = true
                                 }
                             )
 

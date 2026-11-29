@@ -217,18 +217,24 @@ internal fun makePersonalizedDailyTrainingPlan(
     nowMillis: Long = System.currentTimeMillis()
 ): PersonalizedDailyTrainingPlan {
     val history = LearningReviewStore.all(context)
+    val activeLevel = recommendedDailyVocabularyLevel(PlacementAssessmentStore.load(context))
     val fullPool = buildDailyTrainingPool()
     val currentQuestionsById = fullPool.associateBy { it.id }
+    val activePool = fullPool.filter { isQuestionSuitableForDailyTraining(it, activeLevel) }
     // Backfill fine-grained topic tags for questions answered before this feature existed.
     val enrichedHistory = history.map { entry ->
         val current = currentQuestionsById[entry.question.id] ?: return@map entry
         val saved = entry.question
-        if (saved.focusTopicId.isBlank() && current.focusTopicId.isNotBlank()) {
+        if (
+            (saved.focusTopicId.isBlank() && current.focusTopicId.isNotBlank()) ||
+            (saved.cefrLevel.isBlank() && current.cefrLevel.isNotBlank())
+        ) {
             entry.copy(
                 question = saved.copy(
-                    focusTopicId = current.focusTopicId,
-                    focusTopicTitle = current.focusTopicTitle,
-                    focusTerm = current.focusTerm
+                    focusTopicId = saved.focusTopicId.ifBlank { current.focusTopicId },
+                    focusTopicTitle = saved.focusTopicTitle.ifBlank { current.focusTopicTitle },
+                    focusTerm = saved.focusTerm.ifBlank { current.focusTerm },
+                    cefrLevel = saved.cefrLevel.ifBlank { current.cefrLevel }
                 )
             )
         } else {
@@ -236,20 +242,22 @@ internal fun makePersonalizedDailyTrainingPlan(
         }
     }
     val historyIds = enrichedHistory.map { it.question.id }.toSet()
-    val due = selectDailyTrainingDueEntries(
-        LearningReviewStore.prioritizedDue(context, nowMillis)
-    ).map { entry ->
-        val saved = enrichScheduledReviewQuestion(entry.question)
-        val current = currentQuestionsById[saved.id]
-        val tagged = if (saved.focusTopicId.isBlank() && current != null) {
-            saved.copy(
-                focusTopicId = current.focusTopicId,
-                focusTopicTitle = current.focusTopicTitle,
-                focusTerm = current.focusTerm
+    val due = LearningReviewStore.prioritizedDue(context, nowMillis)
+        .asSequence()
+        .filterNot { isPlacementAssessmentQuestion(it.question) }
+        .mapNotNull { entry ->
+            val saved = enrichScheduledReviewQuestion(entry.question)
+            val current = currentQuestionsById[saved.id]
+            val resolvedLevel = saved.cefrLevel.ifBlank { current?.cefrLevel.orEmpty() }
+            if (resolvedLevel.isNotBlank() && resolvedLevel !in dailyTrainingLevels(activeLevel)) {
+                return@mapNotNull null
+            }
+            val tagged = saved.copy(
+                focusTopicId = saved.focusTopicId.ifBlank { current?.focusTopicId.orEmpty() },
+                focusTopicTitle = saved.focusTopicTitle.ifBlank { current?.focusTopicTitle.orEmpty() },
+                focusTerm = saved.focusTerm.ifBlank { current?.focusTerm.orEmpty() },
+                cefrLevel = resolvedLevel
             )
-        } else {
-            saved
-        }
         // Older reading-review entries predate passage persistence; restore their offline text
         // from the bundled article rather than showing a context-free comprehension question.
         if (tagged.sourceKind == "reading" && tagged.passage.isBlank()) {
@@ -257,10 +265,13 @@ internal fun makePersonalizedDailyTrainingPlan(
         } else {
             tagged
         }
-    }.distinctBy { it.id }
+        }
+        .distinctBy { it.id }
+        .take(6)
+        .toList()
 
     val dueIds = due.map { it.id }.toSet()
-    val availablePool = fullPool.filterNot { it.id in dueIds }
+    val availablePool = activePool.filterNot { it.id in dueIds }
     val unseen = availablePool.filterNot { it.id in historyIds }
     val practiced = availablePool.filter { it.id in historyIds }
 
@@ -270,7 +281,8 @@ internal fun makePersonalizedDailyTrainingPlan(
         practicedQuestions = practiced,
         skillStats = LearningReviewStore.skillStats(context),
         recurringErrors = buildRecurringLearningErrors(enrichedHistory),
-        count = 10
+        count = 10,
+        activeLevel = activeLevel
     )
 }
 
@@ -291,7 +303,7 @@ private fun PersonalizedTrainingFocusCard(plan: PersonalizedDailyTrainingPlan) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                "DNEŠNÍ OSOBNÍ ZAMĚŘENÍ",
+                "OSOBNÍ TRÉNINK · ${plan.activeLevel} · ${plan.questions.size} OTÁZEK",
                 color = ForestText,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -344,7 +356,8 @@ private fun PersonalizedTrainingFocusCard(plan: PersonalizedDailyTrainingPlan) {
 internal fun DailyTrainingScreen(
     onBack: () -> Unit,
     onComplete: (score: Int, total: Int) -> Unit,
-    onHome: () -> Unit = onBack
+    onHome: () -> Unit = onBack,
+    onContinueToVocabulary: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val speaker = rememberGermanSpeechPlayer()
@@ -430,6 +443,16 @@ internal fun DailyTrainingScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = ForestText),
                         shape = RoundedCornerShape(14.dp)
                     ) { Text("Opakovat jen chyby (${wrongQuestions.size})", fontWeight = FontWeight.Bold) }
+                }
+                if (!isMistakeReview && onContinueToVocabulary != null) {
+                    Button(
+                        onClick = onContinueToVocabulary,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = GoldText),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Pokračovat na nová slovíčka", fontWeight = FontWeight.Bold)
+                    }
                 }
                 Button(
                     onClick = { startNewDailyTraining() },

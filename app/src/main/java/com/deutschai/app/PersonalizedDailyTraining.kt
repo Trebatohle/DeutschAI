@@ -1,5 +1,22 @@
 package com.deutschai.app
 
+/**
+ * Keep a learner's daily mixed practice within their current CEFR band and
+ * the immediately preceding band, so review reinforces rather than overwhelms.
+ */
+internal fun dailyTrainingLevels(activeLevel: String): Set<String> =
+    when (activeLevel.uppercase()) {
+        "A2" -> setOf("A1", "A2")
+        "B1" -> setOf("A2", "B1")
+        "B2", "C1", "C2" -> setOf("B1", "B2")
+        else -> setOf("A1")
+    }
+
+internal fun isQuestionSuitableForDailyTraining(question: ReviewQuestion, activeLevel: String): Boolean {
+    val questionLevel = question.cefrLevel.trim().uppercase()
+    return questionLevel.isBlank() || questionLevel in dailyTrainingLevels(activeLevel)
+}
+
 internal data class RecurringLearningError(
     val topicId: String,
     val topicTitle: String,
@@ -65,7 +82,8 @@ internal data class PersonalizedDailyTrainingPlan(
     val dueReviewCount: Int,
     val newQuestionCountsByKind: Map<String, Int>,
     val focusError: RecurringLearningError? = null,
-    val focusErrorQuestionCount: Int = 0
+    val focusErrorQuestionCount: Int = 0,
+    val activeLevel: String = "A1"
 ) {
     val focusTitle: String
         get() = when {
@@ -96,7 +114,8 @@ internal fun buildPersonalizedDailyTrainingPlan(
     recurringErrors: List<RecurringLearningError> = emptyList(),
     count: Int = 10,
     maxDueCount: Int = 6,
-    maxFocusQuestionCount: Int = 3
+    maxFocusQuestionCount: Int = 3,
+    activeLevel: String = "A1"
 ): PersonalizedDailyTrainingPlan {
     if (count <= 0) {
         return PersonalizedDailyTrainingPlan(
@@ -105,18 +124,22 @@ internal fun buildPersonalizedDailyTrainingPlan(
             focusAccuracyPercent = null,
             hasReliableSkillData = false,
             dueReviewCount = 0,
-            newQuestionCountsByKind = emptyMap()
+            newQuestionCountsByKind = emptyMap(),
+            activeLevel = activeLevel.uppercase().takeIf { it in setOf("A1", "A2", "B1", "B2") } ?: "A1"
         )
     }
 
+    val normalizedLevel = activeLevel.uppercase().takeIf { it in setOf("A1", "A2", "B1", "B2") } ?: "A1"
     val due = dueQuestions.asSequence()
         .filterNot { isPlacementAssessmentQuestion(it) }
+        .filter { isQuestionSuitableForDailyTraining(it, normalizedLevel) }
         .distinctBy { it.id }
         .take(minOf(maxDueCount.coerceAtLeast(0), count))
         .toList()
     val dueIds = due.map { it.id }.toSet()
     val candidates = (unseenQuestions + practicedQuestions).asSequence()
         .filterNot { it.id in dueIds || isPlacementAssessmentQuestion(it) }
+        .filter { isQuestionSuitableForDailyTraining(it, normalizedLevel) }
         .distinctBy { it.id }
         .toList()
     val newSlots = (count - due.size).coerceAtLeast(0)
@@ -189,6 +212,7 @@ internal fun buildPersonalizedDailyTrainingPlan(
         dueReviewCount = due.size,
         newQuestionCountsByKind = selected.groupingBy { it.sourceKind }.eachCount(),
         focusError = focusError?.takeIf { focusedQuestions.isNotEmpty() },
-        focusErrorQuestionCount = focusedQuestions.size
+        focusErrorQuestionCount = focusedQuestions.size,
+        activeLevel = normalizedLevel
     )
 }

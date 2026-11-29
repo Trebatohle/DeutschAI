@@ -11,7 +11,8 @@ class PersonalizedDailyTrainingTest {
         kind: String,
         focusTopicId: String = "",
         focusTopicTitle: String = "",
-        focusTerm: String = ""
+        focusTerm: String = "",
+        cefrLevel: String = ""
     ) = ReviewQuestion(
         id = id,
         sourceKind = kind,
@@ -22,7 +23,8 @@ class PersonalizedDailyTrainingTest {
         explanation = "Vysvětlení",
         focusTopicId = focusTopicId,
         focusTopicTitle = focusTopicTitle,
-        focusTerm = focusTerm
+        focusTerm = focusTerm,
+        cefrLevel = cefrLevel
     )
 
     private fun memoryEntry(question: ReviewQuestion, wrongCount: Int = 1) = ReviewMemoryEntry(
@@ -44,6 +46,62 @@ class PersonalizedDailyTrainingTest {
         accuracyPercent = accuracy,
         trackedItems = 5
     )
+
+    @Test
+    fun dailyTrainingUsesTheCurrentLevelAndOneLevelBelow() {
+        assertEquals(setOf("A1"), dailyTrainingLevels("A1"))
+        assertEquals(setOf("A1", "A2"), dailyTrainingLevels("A2"))
+        assertEquals(setOf("A2", "B1"), dailyTrainingLevels("B1"))
+        assertEquals(setOf("B1", "B2"), dailyTrainingLevels("B2"))
+        assertEquals(setOf("B1", "B2"), dailyTrainingLevels("C1"))
+    }
+
+    @Test
+    fun dailyPlanDoesNotMixQuestionsAboveTheLearnersLevel() {
+        val due = listOf(
+            question("due-a1", "sentences", cefrLevel = "A1"),
+            question("due-b1", "sentences", cefrLevel = "B1")
+        )
+        val unseen = listOf(
+            question("new-a1", "verbs", cefrLevel = "A1"),
+            question("new-a2", "verbs", cefrLevel = "A2"),
+            question("new-b1", "verbs", cefrLevel = "B1"),
+            question("new-b2", "verbs", cefrLevel = "B2"),
+            question("general", "wordtools")
+        )
+
+        val plan = buildPersonalizedDailyTrainingPlan(
+            dueQuestions = due,
+            unseenQuestions = unseen,
+            practicedQuestions = emptyList(),
+            skillStats = emptyList(),
+            count = 10,
+            activeLevel = "A1"
+        )
+
+        assertEquals("A1", plan.activeLevel)
+        assertEquals(listOf("due-a1", "new-a1", "general"), plan.questions.map { it.id })
+        assertEquals(1, plan.dueReviewCount)
+    }
+
+    @Test
+    fun b1DailyPlanCanReviewA2ButDoesNotJumpToB2() {
+        val unseen = listOf(
+            question("a1", "verbs", cefrLevel = "A1"),
+            question("a2", "verbs", cefrLevel = "A2"),
+            question("b1", "verbs", cefrLevel = "B1"),
+            question("b2", "verbs", cefrLevel = "B2")
+        )
+        val plan = buildPersonalizedDailyTrainingPlan(
+            dueQuestions = emptyList(),
+            unseenQuestions = unseen,
+            practicedQuestions = emptyList(),
+            skillStats = emptyList(),
+            count = 10,
+            activeLevel = "B1"
+        )
+        assertEquals(setOf("a2", "b1"), plan.questions.map { it.id }.toSet())
+    }
 
     @Test
     fun dueQuestionsArePlacedFirstAndNeverDuplicated() {

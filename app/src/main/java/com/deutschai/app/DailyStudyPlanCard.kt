@@ -67,7 +67,7 @@ internal fun DailyStudyPlanCard(
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Gold)
                     Text(
-                        "TVŮJ DENNÍ PLÁN",
+                        "TVŮJ DENNÍ TRÉNINK",
                         color = Color(0xFFE8C58B),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -163,7 +163,7 @@ internal fun DailyStudyPlanCard(
                 )
             ) {
                 Text(
-                    if (progress.goalReachedToday) "Naučit se další slova" else "Začít se učit",
+                    if (progress.goalReachedToday) "Další osobní trénink" else "Začít dnešní trénink",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -171,9 +171,9 @@ internal fun DailyStudyPlanCard(
 
             Text(
                 if (dueReviewCount > 0) {
-                    "Opakování samostatně · $dueReviewCount ${czechReviewWord(dueReviewCount)} čeká"
+                    "Osobní trénink zahrne také $dueReviewCount ${czechReviewWord(dueReviewCount)} k opakování a zaměří se na slabší oblasti."
                 } else {
-                    "Opakování se sleduje zvlášť a neubírá z cíle nových slov."
+                    "Osobní trénink kombinuje opakování, slabší oblasti a nová slovíčka."
                 },
                 color = heroMuted,
                 fontSize = 11.sp,
