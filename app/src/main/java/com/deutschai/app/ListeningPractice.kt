@@ -524,7 +524,9 @@ internal fun ListeningPracticeScreen(
                             },
                             color = Color(0xFFE0EAE5), fontSize = 14.sp, lineHeight = 21.sp
                         )
-                        LatestResultLine(CourseResultStore.load(context, listeningResultKey(level, mode)))
+                        if (mode != ListeningExerciseMode.SHADOWING) {
+                            LatestResultLine(CourseResultStore.load(context, listeningResultKey(level, mode)))
+                        }
                     }
                 }
                 Button(
