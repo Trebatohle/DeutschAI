@@ -1746,4 +1746,38 @@ class ContentQualityTest {
         assertEquals(0, progress.dueWords)
     }
 
+
+    @Test
+    fun shadowingListeningPracticeUsesSentenceCatalogAndSeparateProgress() {
+        listOf("A1", "A2", "B1", "B2").forEach { level ->
+            val questions = buildListeningQuestions(
+                level = level,
+                mode = ListeningExerciseMode.SHADOWING,
+                count = 12,
+                random = kotlin.random.Random(92)
+            )
+
+            assertEquals("$level should contain 12 shadowing prompts", 12, questions.size)
+            assertEquals(12, questions.map { it.id }.toSet().size)
+            assertTrue(questions.all { it.mode == ListeningExerciseMode.SHADOWING })
+            assertTrue(questions.all { it.cefrLevel == level })
+            assertTrue(questions.all { it.choices.isEmpty() && it.correctIndex == -1 })
+            assertTrue(questions.all { it.listeningText == it.answerText })
+            assertTrue(questions.all { it.taskPrompt.contains("nahlas") })
+
+            val review = listeningReviewQuestion(questions.first())
+            assertEquals(questions.first().id, review.id)
+            assertTrue(review.explanation.contains("Vyslovovaná věta"))
+            assertEquals("listening_${level}_shadowing", listeningResultKey(level, ListeningExerciseMode.SHADOWING))
+            assertEquals("listening_${level}", listeningResultKey(level, ListeningExerciseMode.MEANING))
+        }
+    }
+
+    @Test
+    fun germanSpeechAcceptsOnlyOfflineGermanyGermanVoice() {
+        assertTrue(isOfflineGermanVoice("de", "DE", requiresNetworkConnection = false))
+        assertFalse(isOfflineGermanVoice("de", "DE", requiresNetworkConnection = true))
+        assertFalse(isOfflineGermanVoice("de", "AT", requiresNetworkConnection = false))
+        assertFalse(isOfflineGermanVoice("en", "DE", requiresNetworkConnection = false))
+    }
 }
