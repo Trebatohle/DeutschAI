@@ -265,7 +265,8 @@ class PersonalizedDailyTrainingTest {
             practicedQuestions = emptyList(),
             skillStats = emptyList(),
             recurringErrors = buildRecurringLearningErrors(history),
-            count = 3
+            count = 3,
+            activeLevel = "B1"
         )
 
         assertEquals(freshContexts.map { it.id }, plan.questions.map { it.id })
