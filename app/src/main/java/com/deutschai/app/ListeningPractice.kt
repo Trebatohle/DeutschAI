@@ -91,6 +91,10 @@ internal enum class ListeningExerciseMode(
         "Poslechový diktát",
         "Uslyšíš německou větu a zapíšeš ji celou vlastními slovy."
     ),
+    SHADOWING(
+        "Výslovnost nahlas",
+        "Poslechni si větu, zopakuj ji nahlas a ohodnoť svou jistotu. Mikrofon není potřeba."
+    ),
     CONTEXT(
         "Poslech v kontextu",
         "Uslyšíš několik vět z jednoho tematického kurzu a určíš, o jaké situaci mluvily."
@@ -228,6 +232,20 @@ internal fun buildListeningQuestions(
             )
         }
 
+        ListeningExerciseMode.SHADOWING -> sources.shuffled(random).take(count).map { source ->
+            ListeningQuestion(
+                id = stableReviewId("listening", level, mode.name, source.courseId, source.itemIndex.toString()),
+                mode = mode,
+                source = source,
+                listeningText = source.item.german,
+                taskPrompt = "Poslechni si větu, zopakuj ji nahlas a potom ohodnoť svou výslovnost:",
+                choices = emptyList(),
+                correctIndex = -1,
+                answerText = source.item.german,
+                cefrLevel = level
+            )
+        }
+
         ListeningExerciseMode.CONTEXT -> {
             val courses = sentenceCourseCatalog
                 .filter { it.level == level && it.items.size >= 3 }
@@ -267,6 +285,9 @@ internal fun buildListeningQuestions(
     }
 }
 
+internal fun listeningResultKey(level: String, mode: ListeningExerciseMode?): String =
+    if (mode == ListeningExerciseMode.SHADOWING) "listening_${level}_shadowing" else "listening_${level}"
+
 internal fun listeningReviewQuestion(question: ListeningQuestion): ReviewQuestion {
     val reviewChoices = if (question.choices.size >= 2) {
         question.choices
@@ -282,6 +303,7 @@ internal fun listeningReviewQuestion(question: ListeningQuestion): ReviewQuestio
         ListeningExerciseMode.MEANING -> "Správný význam: ${question.answerText}"
         ListeningExerciseMode.GAP -> "Chybějící slovo: ${question.answerText}"
         ListeningExerciseMode.DICTATION -> "Správný přepis: ${question.answerText}"
+        ListeningExerciseMode.SHADOWING -> "Vyslovovaná věta: ${question.answerText}"
         ListeningExerciseMode.CONTEXT -> "Téma poslechu: ${question.answerText}"
     }
     return ReviewQuestion(
@@ -326,7 +348,7 @@ internal fun ListeningLibraryScreen(
             AppScreenHeader(title = "Poslech", onBack = onBack, onHome = onHome)
             Text("Vyber úroveň němčiny", color = Ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Text(
-                "V samostatné knihovně najdeš stejná poslechová cvičení jako v kurzech. Každá úroveň nabízí všechny čtyři režimy po 25 otázkách.",
+                "V samostatné knihovně najdeš poslech i výslovnostní cvičení z vět používaných v kurzech. Výslovnost procvičíš bez mikrofonu.",
                 color = Muted,
                 fontSize = 14.sp,
                 lineHeight = 21.sp
@@ -361,7 +383,7 @@ internal fun ListeningLibraryScreen(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("$level · $name", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-                            Text("4 režimy poslechu · 25 otázek v každém", color = ForestText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("5 typů poslechu a výslovnosti", color = ForestText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -393,7 +415,11 @@ internal fun ListeningPracticeScreen(
 
     fun startExercise(selectedMode: ListeningExerciseMode) {
         mode = selectedMode
-        questions = buildListeningQuestions(level, selectedMode)
+        questions = buildListeningQuestions(
+            level = level,
+            mode = selectedMode,
+            count = if (selectedMode == ListeningExerciseMode.SHADOWING) 12 else 25
+        )
         questionIndex = 0
         score = 0
         finished = false
@@ -423,7 +449,7 @@ internal fun ListeningPracticeScreen(
             answerWasCorrect = false
             ratingSaved = false
         } else {
-            CourseResultStore.save(context, "listening_$level", score, questions.size)
+            CourseResultStore.save(context, listeningResultKey(level, mode), score, questions.size)
             StudyHabitStore.recordSession(context)
             finished = true
         }
@@ -485,12 +511,20 @@ internal fun ListeningPracticeScreen(
                     ) {
                         Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Gold)
                         Text("Poslech dokončen", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                        Text("$score z ${questions.size} správně", color = Gold, fontSize = 29.sp, fontWeight = FontWeight.Bold)
                         Text(
-                            "Výsledky se uložily do dlouhodobého přehledu znalostí. Položky k opakování se znovu objeví v osobním tréninku.",
+                            if (mode == ListeningExerciseMode.SHADOWING) "$score z ${questions.size} vět procvičeno"
+                            else "$score z ${questions.size} správně",
+                            color = Gold, fontSize = 29.sp, fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (mode == ListeningExerciseMode.SHADOWING) {
+                                "Výslovnost sis procvičil/a nahlas a vlastní hodnocení se uložilo do chytrého opakování."
+                            } else {
+                                "Výsledky se uložily do dlouhodobého přehledu znalostí. Položky k opakování se znovu objeví v osobním tréninku."
+                            },
                             color = Color(0xFFE0EAE5), fontSize = 14.sp, lineHeight = 21.sp
                         )
-                        LatestResultLine(CourseResultStore.load(context, "listening_$level"))
+                        LatestResultLine(CourseResultStore.load(context, listeningResultKey(level, mode)))
                     }
                 }
                 Button(
@@ -572,6 +606,19 @@ internal fun ListeningPracticeScreen(
                             shape = RoundedCornerShape(13.dp)
                         ) { Text("Zkontrolovat přepis", fontWeight = FontWeight.Bold) }
                     }
+                } else if (mode == ListeningExerciseMode.SHADOWING) {
+                    Button(
+                        onClick = { recordCurrentAnswer(correct = true) },
+                        enabled = heard && !answerChecked,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ActionColor, contentColor = ActionText),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("Zopakoval/a jsem větu nahlas", fontWeight = FontWeight.Bold)
+                    }
+                    if (!heard) {
+                        Text("Nejprve si větu poslechni. Potom ji zkus vyslovit nahlas.", color = Muted, fontSize = 12.sp)
+                    }
                 } else {
                     question.choices.forEachIndexed { index, choice ->
                         val choiceColor = when {
@@ -611,10 +658,15 @@ internal fun ListeningPracticeScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                if (answerWasCorrect) "Správně! Gut gemacht!" else "Správná odpověď: ${question.answerText}",
+                                when {
+                                    question.mode == ListeningExerciseMode.SHADOWING -> "Skvěle! Větu sis právě procvičil/a."
+                                    answerWasCorrect -> "Správně! Gut gemacht!"
+                                    else -> "Správná odpověď: ${question.answerText}"
+                                },
                                 color = ForestText, fontWeight = FontWeight.Bold, fontSize = 16.sp
                             )
                             if (question.mode == ListeningExerciseMode.DICTATION ||
+                                question.mode == ListeningExerciseMode.SHADOWING ||
                                 question.mode == ListeningExerciseMode.GAP ||
                                 question.mode == ListeningExerciseMode.MEANING
                             ) {
@@ -629,8 +681,13 @@ internal fun ListeningPracticeScreen(
                         }
                     }
 
-                    Text("Jak jistě jsi poslechu porozuměl/a?", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    val phraseKey = "${level}_${question.source.courseId}_${question.source.itemIndex}"
+                    Text(
+                        if (mode == ListeningExerciseMode.SHADOWING) "Jak jistě se ti větu podařilo vyslovit?"
+                        else "Jak jistě jsi poslechu porozuměl/a?",
+                        color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold
+                    )
+                    val phraseKey = "${level}_${question.source.courseId}_${question.source.itemIndex}" +
+                        if (mode == ListeningExerciseMode.SHADOWING) "_shadowing" else ""
                     val ratings = listeningConfidenceOptions()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -644,7 +701,11 @@ internal fun ListeningPracticeScreen(
                                         phraseKey = phraseKey,
                                         intervalMillis = rating.intervalMillis,
                                         reviewQuestion = listeningReviewQuestion(question),
-                                        wasCorrect = answerWasCorrect
+                                        wasCorrect = if (mode == ListeningExerciseMode.SHADOWING) {
+                                            index == ratings.lastIndex
+                                        } else {
+                                            answerWasCorrect
+                                        }
                                     )
                                     ratingSaved = true
                                 },
@@ -697,7 +758,11 @@ internal fun ListeningPracticeScreen(
                     ) {
                         Text(
                             when {
-                                !ratingSaved -> "Nejprve označ, jak jistě frázi znáš"
+                                !ratingSaved -> if (mode == ListeningExerciseMode.SHADOWING) {
+                                    "Nejprve ohodnoť svou výslovnost"
+                                } else {
+                                    "Nejprve označ, jak jistě frázi znáš"
+                                }
                                 questionIndex == questions.lastIndex -> "Zobrazit výsledek"
                                 else -> "Další poslech"
                             },
