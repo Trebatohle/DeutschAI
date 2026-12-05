@@ -385,6 +385,7 @@ internal object CloudStudyBackup {
 
     suspend fun runAutomaticSync(context: Context, userId: String) {
         val localJson = StudyDataBackup.exportForCloud(context)
+        val localPayload = StudyDataBackup.parse(localJson)
         val localBytes = localJson.toByteArray(Charsets.UTF_8)
         val localHash = cloudBackupSha256(localBytes)
         val remote = readMetadata(userId)
@@ -392,6 +393,14 @@ internal object CloudStudyBackup {
         if (remote == null) {
             val uploaded = upload(userId, localJson, expectedGeneration = null)
             recordSynced(context, userId, uploaded)
+            return
+        }
+
+        // A newly installed app has no learning history to protect. Restore an
+        // existing cloud snapshot automatically instead of asking the user to
+        // choose between real progress and an empty set of local preferences.
+        if (localPayload.storedValueCount == 0) {
+            restoreCurrentCloud(context, userId, remote.generation)
             return
         }
 
