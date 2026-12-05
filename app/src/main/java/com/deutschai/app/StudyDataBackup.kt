@@ -92,10 +92,11 @@ internal object StudyDataBackup {
             values.toSortedMap().forEach { (key, value) ->
                 // Keep the migration marker belonging to this installation. A clean
                 // installation can safely rerun the migration after data is restored.
-                if (name == "deutschai_progress" && key == PROGRESS_MIGRATION_KEY) {
-                    return@forEach
+                if (name != "deutschai_progress" || key != PROGRESS_MIGRATION_KEY) {
+                    val storedValue = value
+                        ?: throw IllegalArgumentException("Studijní data obsahují prázdnou hodnotu.")
+                    valuesJson.put(key, encodeValue(storedValue))
                 }
-                valuesJson.put(key, encodeValue(value))
             }
             preferencesJson.put(name, valuesJson)
         }
