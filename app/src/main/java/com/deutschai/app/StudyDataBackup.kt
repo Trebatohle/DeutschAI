@@ -82,7 +82,14 @@ internal fun hasCompleteStudyBackupPreferenceSet(names: Set<String>): Boolean =
     names == studyBackupPreferenceNames
 
 internal object StudyDataBackup {
-    fun export(context: Context): String {
+    fun export(context: Context): String =
+        exportWithCreatedAt(context, Instant.now().toString())
+
+    // A fixed timestamp keeps the cloud fingerprint stable when learning data has not changed.
+    fun exportForCloud(context: Context): String =
+        exportWithCreatedAt(context, "2000-01-01T00:00:00Z")
+
+    private fun exportWithCreatedAt(context: Context, createdAt: String): String {
         val appContext = context.applicationContext
         val preferencesJson = JSONObject()
 
@@ -104,7 +111,7 @@ internal object StudyDataBackup {
         val result = JSONObject()
             .put("appId", STUDY_BACKUP_APP_ID)
             .put("schemaVersion", STUDY_BACKUP_SCHEMA_VERSION)
-            .put("createdAt", Instant.now().toString())
+            .put("createdAt", createdAt)
             .put("preferences", preferencesJson)
             .toString(2)
 
