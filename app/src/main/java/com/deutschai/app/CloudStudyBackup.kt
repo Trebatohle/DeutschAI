@@ -198,7 +198,7 @@ internal object CloudStudyBackup {
         userDocument(userId).collection("backup").document("current")
 
     private fun chunkDocument(userId: String, generation: String, index: Int) =
-        userDocument(userId).collection("backup_chunks").document("\${generation}-$index")
+        userDocument(userId).collection("backup_chunks").document("${generation}-$index")
 
     private fun syncPreferences(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(CLOUD_SYNC_PREFERENCES, Context.MODE_PRIVATE)
@@ -277,7 +277,7 @@ internal object CloudStudyBackup {
                 .get()
                 .awaitCloudResult()
             val encoded = snapshot.getString("payload")
-                ?: throw IllegalStateException("Část \${index + 1} cloudové zálohy chybí.")
+                ?: throw IllegalStateException("Část ${index + 1} cloudové zálohy chybí.")
             val chunk = Base64.decode(encoded, Base64.DEFAULT)
             require(output.size() + chunk.size <= STUDY_BACKUP_MAX_BYTES) {
                 "Stažená cloudová záloha překračuje povolenou velikost."
