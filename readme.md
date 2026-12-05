@@ -73,4 +73,4 @@ The app is in active beta testing. A successful CI build is not a substitute for
 
 ---
 
-*Deutsch — Schritt für Schritt, mit jistotou.*
+*Němčina — krok za krokem, s jistotou.*
