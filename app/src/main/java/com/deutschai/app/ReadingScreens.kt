@@ -370,7 +370,7 @@ internal fun ReadingArticleScreen(
                                                             ReadingWordNotebookStore.isSaved(context, word, it)
                                                         } ?: false
                                                         pressedMeaning = word to (
-                                                            translated ?: "Překlad se nepodařilo načíst. Zkontroluj připojení k internetu a podrž slovo znovu."
+                                                            translated ?: "Výraz není ve vestavěném slovníku. Vrať se do knihovny čtení a připrav offline překladový model; potom podrž slovo znovu."
                                                         )
                                                     }
                                                 }
