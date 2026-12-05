@@ -1,10 +1,43 @@
 package com.deutschai.app
 
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StudyDataBackupTest {
+    @Test
+    fun cloudBackupChunkingPreservesAllBytesAndUsesBoundedChunks() {
+        val source = ByteArray(11) { it.toByte() }
+
+        val chunks = splitCloudBackupPayload(source, chunkSize = 4)
+
+        assertEquals(3, chunks.size)
+        assertArrayEquals(source, chunks.flatMap { it.toList() }.toByteArray())
+        assertTrue(chunks.all { it.size <= 4 })
+        assertEquals(3, chunks.last().size)
+    }
+
+    @Test
+    fun cloudBackupChunkingHandlesEmptyPayloadAndRejectsInvalidChunkSize() {
+        assertTrue(splitCloudBackupPayload(byteArrayOf(), chunkSize = 4).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            splitCloudBackupPayload(byteArrayOf(1), chunkSize = 0)
+        }
+    }
+
+    @Test
+    fun cloudBackupSha256IsStableAndProducesHexDigest() {
+        val first = cloudBackupSha256("learning".toByteArray())
+        val second = cloudBackupSha256("learning".toByteArray())
+
+        assertEquals(first, second)
+        assertEquals(64, first.length)
+        assertTrue(first.matches(Regex("[a-f0-9]{64}")))
+    }
+
     @Test
     fun backupMetadataOnlyAcceptsThisAppAndCurrentSchema() {
         assertTrue(isSupportedStudyBackupMetadata("com.deutschai.app", 1))
