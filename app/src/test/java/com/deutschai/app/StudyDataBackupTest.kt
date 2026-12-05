@@ -9,6 +9,28 @@ import org.junit.Test
 
 class StudyDataBackupTest {
     @Test
+    fun emptyFreshInstallSnapshotHasNoStoredLearningEntries() {
+        val emptyPayload = StudyDataBackupPayload(
+            createdAt = "2000-01-01T00:00:00Z",
+            preferences = studyBackupPreferenceNames.associateWith { emptyMap() }
+        )
+
+        assertEquals(0, emptyPayload.storedValueCount)
+    }
+
+    @Test
+    fun populatedSnapshotReportsLearningEntries() {
+        val populated = StudyDataBackupPayload(
+            createdAt = "2000-01-01T00:00:00Z",
+            preferences = studyBackupPreferenceNames.associateWith { name ->
+                if (name == "deutschai_progress") mapOf("completed_lessons" to 3) else emptyMap()
+            }
+        )
+
+        assertEquals(1, populated.storedValueCount)
+    }
+
+    @Test
     fun cloudBackupChunkingPreservesAllBytesAndUsesBoundedChunks() {
         val source = ByteArray(11) { it.toByte() }
 
