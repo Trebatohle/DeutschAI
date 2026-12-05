@@ -34,7 +34,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,16 +65,9 @@ internal fun ReadingLibraryScreen(
     val articles = readingArticles.filter { it.level == selectedLevel }
     val context = LocalContext.current
     var translationModelReady by remember { mutableStateOf(false) }
-    var translationModelStatus by remember { mutableStateOf("Při prvním použití stáhneme překladový model. Potom přeložíš libovolné slovo i bez internetu.") }
-    LaunchedEffect(Unit) {
-        OfflineWordTranslator.prepare(context.applicationContext) { ready ->
-            translationModelReady = ready
-            translationModelStatus = if (ready) {
-                "Překladový model je připraven. Přeložit můžeš libovolné slovo přímo v telefonu."
-            } else {
-                "Model se zatím nepodařilo stáhnout. Připoj se k internetu a zkus překlad znovu; stažení je jednorázové (přibližně 30 MB)."
-            }
-        }
+    var translationModelDownloading by remember { mutableStateOf(false) }
+    var translationModelStatus by remember {
+        mutableStateOf("Stažení je volitelné. Vestavěný slovníček funguje hned; dodatečný model má přibližně 30 MB a stáhne se pouze po klepnutí.")
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Cream) {
@@ -107,6 +99,33 @@ internal fun ReadingLibraryScreen(
                         color = ForestText, fontWeight = FontWeight.Bold, fontSize = 14.sp
                     )
                     Text(translationModelStatus, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    if (!translationModelReady) {
+                        Button(
+                            onClick = {
+                                translationModelDownloading = true
+                                translationModelStatus = "Stahuji překladový model. Po dokončení bude překlad fungovat i bez internetu."
+                                OfflineWordTranslator.prepare(context.applicationContext) { ready ->
+                                    translationModelReady = ready
+                                    translationModelDownloading = false
+                                    translationModelStatus = if (ready) {
+                                        "Překladový model je připraven. Neznámá slova teď můžeš překládat offline."
+                                    } else {
+                                        "Stažení se nepodařilo. Zkontroluj připojení a klepnutím to zkus znovu."
+                                    }
+                                }
+                            },
+                            enabled = !translationModelDownloading,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ActionColor, contentColor = ActionText),
+                            shape = RoundedCornerShape(11.dp)
+                        ) {
+                            Text(
+                                if (translationModelDownloading) "Stahuji model…" else "Stáhnout offline model · cca 30 MB",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
                 }
             }
             Row(
