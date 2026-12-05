@@ -111,21 +111,19 @@ internal object OfflineWordTranslator {
             }
         }
 
+        // Translation never starts a download implicitly. The learner explicitly
+        // prepares the optional model from the reading library first.
+        val ready = synchronized(lock) { modelReady }
+        if (!ready) {
+            finish(null)
+            return
+        }
+
         try {
-            prepare(context.applicationContext) { ready ->
-                if (!ready) {
-                    finish(null)
-                } else {
-                    try {
-                        client(context.applicationContext).translate(text)
-                            .addOnSuccessListener { finish(it) }
-                            .addOnFailureListener { finish(null) }
-                            .addOnCanceledListener { finish(null) }
-                    } catch (_: Throwable) {
-                        finish(null)
-                    }
-                }
-            }
+            client(context.applicationContext).translate(text)
+                .addOnSuccessListener { finish(it) }
+                .addOnFailureListener { finish(null) }
+                .addOnCanceledListener { finish(null) }
         } catch (_: Throwable) {
             finish(null)
         }
