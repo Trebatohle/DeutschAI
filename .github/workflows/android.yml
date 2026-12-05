@@ -14,6 +14,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Configure Firebase client app
+        env:
+          FIREBASE_GOOGLE_SERVICES_JSON: ${{ secrets.FIREBASE_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$FIREBASE_GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$FIREBASE_GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "- Firebase client configuration supplied; Google sign-in and cloud backup are enabled for this build." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Firebase client configuration is not set; the app remains in local-only mode." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -37,8 +48,8 @@ jobs:
             {
               echo "### Update-ready APK"
               echo ""
-              echo "Stable signing is not configured. The debug APK is for testing and may not install as an update over APKs from a different CI run."
-              echo "Add the four Android signing secrets to enable the update-ready release APK."
+              echo "Release APK and Play App Bundle builds are still compiled for quality checks, but they will not be signed or published as downloadable release artifacts."
+              echo "Add the four Android signing secrets to enable stable-signed APK and AAB artifacts."
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -54,13 +65,33 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
 
-      - name: Build stable-signed release APK
-        if: env.RELEASE_SIGNING_CONFIGURED == 'true'
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle assembleRelease -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
+      - name: Verify phone APK excludes emulator-only ABIs
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if unzip -l "$APK" | grep -Eq "lib/(x86|x86_64)/"; then
+            echo "Unexpected x86 native libraries found in the phone APK."
+            exit 1
+          fi
+          echo "## APK size" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Phone debug APK: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report debug APK signing fingerprint
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Android SDK apksigner was not found."
+            exit 1
+          fi
+          SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}')"
+          if [ -n "$SHA1" ]; then
+            echo "- Debug APK signing certificate SHA-1: `$SHA1`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Could not read the debug APK signing fingerprint with apksigner."
+            "$APKSIGNER" verify --print-certs "$APK"
+            exit 1
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -70,11 +101,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Build optimized release APK (signed when configured)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
+
+      - name: Build Play App Bundle (signed when configured)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle bundleRelease -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
+
       - name: Upload update-ready release APK
         if: env.RELEASE_SIGNING_CONFIGURED == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: deutschai-release-apk
           path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload Google Play App Bundle
+        if: env.RELEASE_SIGNING_CONFIGURED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deutschai-play-aab
+          path: app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30

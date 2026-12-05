@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function ownsUser(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/backup/{documentId} {
+      allow read: if ownsUser(userId);
+      allow create, update: if ownsUser(userId)
+        && documentId == "current"
+        && request.resource.data.keys().hasOnly([
+          "appId",
+          "schemaVersion",
+          "generation",
+          "contentHash",
+          "chunksCount",
+          "contentBytes",
+          "updatedAt"
+        ])
+        && request.resource.data.appId == "com.deutschai.app"
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.generation is string
+        && request.resource.data.contentHash is string
+        && request.resource.data.contentHash.matches("^[a-f0-9]{64}$")
+        && request.resource.data.chunksCount is int
+        && request.resource.data.chunksCount > 0
+        && request.resource.data.chunksCount <= 24
+        && request.resource.data.contentBytes is int
+        && request.resource.data.contentBytes > 0
+        && request.resource.data.contentBytes <= 5242880
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/backup_chunks/{chunkId} {
+      allow read, delete: if ownsUser(userId);
+      allow create, update: if ownsUser(userId)
+        && request.resource.data.keys().hasOnly(["payload", "schemaVersion"])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.payload is string
+        && request.resource.data.payload.size() <= 349528;
+    }
+
+    // Everything else remains inaccessible to clients.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

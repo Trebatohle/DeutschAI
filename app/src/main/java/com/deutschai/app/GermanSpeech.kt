@@ -38,6 +38,14 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal enum class GermanVoiceStatus { LOADING, READY, UNAVAILABLE, ERROR }
 
+internal fun isOfflineGermanVoice(
+    language: String,
+    country: String,
+    requiresNetworkConnection: Boolean
+): Boolean = language.equals("de", ignoreCase = true) &&
+    country.equals("DE", ignoreCase = true) &&
+    !requiresNetworkConnection
+
 /**
  * Speaks only with an installed German (Germany, de-DE) voice.
  * It deliberately refuses language fallbacks such as Czech or English.
@@ -70,15 +78,15 @@ internal class GermanSpeechPlayer(private val context: Context) {
                     }
 
                     val germanVoices = tts.voices.orEmpty()
+                        // Only accept a fully offline de-DE voice. Do not silently fall back to online TTS.
                         .filter {
-                            it.locale.language.equals("de", ignoreCase = true) &&
-                                it.locale.country.equals("DE", ignoreCase = true)
+                            isOfflineGermanVoice(
+                                language = it.locale.language,
+                                country = it.locale.country,
+                                requiresNetworkConnection = it.isNetworkConnectionRequired
+                            )
                         }
-                        // Prefer a voice that does not require a network connection.
-                        .sortedWith(
-                            compareBy<Voice> { it.isNetworkConnectionRequired }
-                                .thenByDescending { it.quality }
-                        )
+                        .sortedByDescending { it.quality }
                     val chosen = germanVoices.firstOrNull()
                     if (chosen == null) {
                         status = GermanVoiceStatus.UNAVAILABLE
@@ -236,7 +244,7 @@ internal fun GermanAudioControls(
         )
         GermanVoiceStatus.UNAVAILABLE -> {
             Text(
-                "V telefonu není dostupný hlas němčiny pro Německo (de-DE). Jiným jazykem větu nepřehraji.",
+                "V telefonu není dostupný offline hlas němčiny (de-DE). Stáhni si německý hlas v nastavení převodu textu na řeč.",
                 color = androidx.compose.ui.graphics.Color(0xFF9B2C20), fontSize = 12.sp, lineHeight = 18.sp
             )
             Button(
@@ -244,13 +252,13 @@ internal fun GermanAudioControls(
                     try {
                         context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
                     } catch (_: Exception) {
-                        Toast.makeText(context, "Otevři nastavení Převod textu na řeč a nainstaluj německý hlas (Německo).", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "Otevři nastavení Převod textu na řeč a stáhni offline německý hlas (Německo).", Toast.LENGTH_LONG).show()
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Forest),
                 shape = RoundedCornerShape(12.dp)
-            ) { Text("Nainstalovat německý hlas", fontWeight = FontWeight.Bold) }
+            ) { Text("Stáhnout offline německý hlas", fontWeight = FontWeight.Bold) }
             Button(
                 onClick = { player.retry() },
                 modifier = Modifier.fillMaxWidth(),
