@@ -26,11 +26,13 @@ German audio playback uses an installed offline German (Germany, de-DE) text-to-
 
 ## Data and privacy
 
-- Learning progress is stored locally on the device.
-- The app does not require an account.
+- Learning progress is always stored locally first; the app does not require an account.
+- An optional Google account enables automatic cloud backup and restore across devices. The app uses Google only for sign-in; it does not request Gmail or Google Drive access.
+- Cloud synchronization runs through Android WorkManager only on an unmetered connection (normally Wi-Fi).
+- If local and cloud progress differ, the app asks which version to keep instead of silently overwriting either one.
+- Firestore security rules restrict each account to its own data.
 - Guided dialogues do not request microphone access.
-- Android backup is disabled. Uninstalling the app or clearing its storage removes local progress; keep this in mind before reinstalling a test build.
-- The app needs internet access only for optional translation-model download and other explicitly online system services.
+- Android device backup is disabled. Uninstalling the app or clearing its storage removes the local copy; cloud data remains linked to the Google account.
 
 ## Technology
 
@@ -39,8 +41,12 @@ German audio playback uses an installed offline German (Germany, de-DE) text-to-
 - Kotlin 2.4.21
 - JDK 17 / Gradle 8.13
 - Google ML Kit Translation (optional on-device model)
+- Firebase Authentication, Cloud Firestore and Android Credential Manager (optional cloud backup)
+- Android WorkManager (unmetered-network synchronization)
 
-Learning state is currently stored using Android local preferences and JSON-backed stores; the app does not use Room.
+Learning state is stored in Android local preferences and JSON-backed stores; the app does not use Room. The same whitelisted learning stores are packaged into a versioned, checksummed cloud snapshot when the user has connected a Google account.
+
+See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for Firebase project setup, Google sign-in configuration, Firestore rules and CI configuration. Cloud sign-in remains disabled until the project-specific `google-services.json` is supplied.
 
 ## Build and verification
 
