@@ -54,6 +54,25 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
 
+      - name: Verify phone APK excludes emulator-only ABIs
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          if unzip -l "$APK" | grep -Eq "lib/(x86|x86_64)/"; then
+            echo "Unexpected x86 native libraries found in the phone APK."
+            exit 1
+          fi
+          echo "## APK size" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Phone debug APK: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: deutschai-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Build optimized release APK (signed when configured)
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -67,26 +86,6 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle bundleRelease -PversionCode="${GITHUB_RUN_NUMBER}" -PversionName="1.0.${GITHUB_RUN_NUMBER}"
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: deutschai-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Verify phone APK excludes emulator-only ABIs
-        run: |
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          if unzip -l "$APK" | grep -Eq "lib/(x86|x86_64)/"; then
-            echo "Unexpected x86 native libraries found in the phone APK."
-            exit 1
-          fi
-          echo "## APK size" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Phone debug APK: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Release APK: $(du -h app/build/outputs/apk/release/app-release-unsigned.apk 2>/dev/null | cut -f1 || du -h app/build/outputs/apk/release/app-release.apk | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload update-ready release APK
         if: env.RELEASE_SIGNING_CONFIGURED == 'true'
