@@ -113,6 +113,11 @@ private data class DownloadedCloudBackup(
     val json: String
 )
 
+private data class PreviousCloudBackup(
+    val generation: String?,
+    val chunksCount: Int
+)
+
 private class CloudBackupGenerationChangedException :
     IllegalStateException("Cloudová záloha se mezitím změnila. Načítám její aktuální stav.")
 
@@ -319,7 +324,7 @@ internal object CloudStudyBackup {
             chunkDocument(userId, generation, index) to Base64.encodeToString(chunk, Base64.NO_WRAP)
         }
 
-        firestore().runTransaction { transaction ->
+        val previousChunks = firestore().runTransaction { transaction ->
             val previous = transaction.get(metadataRef)
             val actualGeneration = if (previous.exists()) {
                 previous.getString("generation")
@@ -342,13 +347,6 @@ internal object CloudStudyBackup {
                 )
             }
 
-            val previousGeneration = actualGeneration
-            if (previousGeneration != null && previousGeneration != generation) {
-                repeat(previousChunkCount.coerceIn(0, CLOUD_BACKUP_MAX_CHUNKS)) { index ->
-                    transaction.delete(chunkDocument(userId, previousGeneration, index))
-                }
-            }
-
             transaction.set(
                 metadataRef,
                 mapOf(
@@ -361,8 +359,21 @@ internal object CloudStudyBackup {
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
-            true
+            PreviousCloudBackup(actualGeneration, previousChunkCount)
         }.awaitCloudResult()
+
+        // Remove the previous generation after the new metadata is committed. A
+        // cleanup failure can leave harmless orphan chunks, but cannot undo the
+        // newly committed snapshot or push a large delete into the upload transaction.
+        previousChunks.generation?.let { previousGeneration ->
+            if (previousGeneration != generation) {
+                val cleanup = firestore().batch()
+                repeat(previousChunks.chunksCount.coerceIn(0, CLOUD_BACKUP_MAX_CHUNKS)) { index ->
+                    cleanup.delete(chunkDocument(userId, previousGeneration, index))
+                }
+                runCatching { cleanup.commit().awaitCloudResult() }
+            }
+        }
 
         return CloudBackupMetadata(
             generation = generation,
@@ -512,6 +523,7 @@ internal object CloudSyncScheduler {
                     .build()
             )
             .setInputData(data)
+            .setInitialDelay(if (action == CLOUD_SYNC_ACTION_AUTO) 12 else 0, TimeUnit.SECONDS)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
 
