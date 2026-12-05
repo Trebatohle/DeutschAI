@@ -47,7 +47,8 @@ Replace `<FIREBASE_PROJECT_ID>` with the project ID shown in Firebase project se
 - Once a Google account is signed in, local changes queue a WorkManager job.
 - The job runs only on an **unmetered** connection (normally Wi-Fi). A Wi-Fi network marked as metered by Android will not be used.
 - The first device uploads its current progress if the cloud is empty.
-- A new device with different local and cloud data is asked whether to restore the cloud snapshot or upload its local progress. It never silently overwrites one side.
+- A clean new installation with no saved learning entries restores the existing cloud snapshot automatically after sign-in.
+- If both the phone and cloud contain learning data that differs, the app asks whether to restore the cloud snapshot or upload local progress. It never silently overwrites existing progress.
 - Every snapshot is validated and split into bounded chunks. A SHA-256 checksum is checked before restoring it.
 - Firestore access is restricted by the rules above to the signed-in user's own UID.
 
