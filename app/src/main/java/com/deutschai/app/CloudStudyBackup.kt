@@ -99,7 +99,7 @@ internal fun splitCloudBackupPayload(bytes: ByteArray, chunkSize: Int = CLOUD_BA
 internal fun cloudBackupSha256(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256")
         .digest(bytes)
-        .joinToString("") { byte -> "%02x".format(byte) }
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
 private data class CloudBackupMetadata(
     val generation: String,
