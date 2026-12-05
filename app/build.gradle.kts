@@ -25,6 +25,12 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
         versionName = providers.gradleProperty("versionName").orElse("0.1.0").get()
+
+        // Consumer phones use ARM. Excluding emulator-only x86 binaries removes
+        // duplicate native ML Kit libraries from the downloadable phone APK.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     if (releaseSigningConfigured) {
@@ -40,7 +46,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             if (releaseSigningConfigured) {
                 signingConfig = signingConfigs.getByName("release")
             }
