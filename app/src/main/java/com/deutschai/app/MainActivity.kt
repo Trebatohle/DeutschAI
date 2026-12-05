@@ -149,6 +149,7 @@ private val lessons by lazy(LazyThreadSafetyMode.PUBLICATION) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CloudSyncScheduler.register(applicationContext)
 
         // One-time cleanup from the previous experimental free-form AI model.
         // Guided lessons are bundled with the app and do not need this 329 MB file.
@@ -193,6 +194,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        CloudSyncScheduler.enqueueAutomaticSync(applicationContext)
+    }
 }
 
 @Composable
@@ -230,6 +236,7 @@ private fun BeatriceHome() {
     var showPlacementAssessment by remember { mutableStateOf(false) }
     var showLearningOverview by remember { mutableStateOf(false) }
     var showStudyDataBackup by remember { mutableStateOf(false) }
+    var showCloudBackup by remember { mutableStateOf(false) }
     var showWordTools by remember { mutableStateOf(false) }
     var showNumberPractice by remember { mutableStateOf(false) }
     var showLearningHub by remember { mutableStateOf(false) }
@@ -294,6 +301,7 @@ private fun BeatriceHome() {
         showPlacementAssessment = false
         showLearningOverview = false
         showStudyDataBackup = false
+        showCloudBackup = false
         showWordTools = false
         showNumberPractice = false
         showLearningHub = false
@@ -433,6 +441,19 @@ private fun BeatriceHome() {
                 onboardingPreferences.edit().putBoolean("placement_choice_made_v1", true).apply()
                 showPlacementWelcome = false
             }
+        )
+        return
+    }
+
+    if (showCloudBackup) {
+        CloudStudyBackupScreen(
+            onBack = { showCloudBackup = false; selectedTab = "Knihovna" },
+            onHome = { navigateHome() },
+            onEmergencyBackup = {
+                showCloudBackup = false
+                showStudyDataBackup = true
+            },
+            onRestored = { refreshLearningMetrics() }
         )
         return
     }
@@ -1287,7 +1308,7 @@ private fun BeatriceHome() {
                             )
                         }
                         Card(
-                            onClick = { showStudyDataBackup = true },
+                            onClick = { showCloudBackup = true },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = if (IsDarkTheme) Color(0xFF1A2C24) else Mint)
@@ -1296,8 +1317,8 @@ private fun BeatriceHome() {
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text("Záloha a obnova pokroku", color = ForestText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                Text("Ulož výsledky, slovníčky a opakování do souboru nebo je obnov na jiném telefonu.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                                Text("Automatická záloha do cloudu", color = ForestText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Propoj Google účet a synchronizuj svůj pokrok mezi telefony přes Wi‑Fi.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
                             }
                         }
                     }
