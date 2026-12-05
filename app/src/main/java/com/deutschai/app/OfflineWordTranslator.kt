@@ -14,6 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * German-to-Czech translation for words missing from the bundled dictionaries.
  * The model is downloaded once and then translates locally on-device.
  */
+internal fun canTranslateWithOfflineModel(modelReady: Boolean, text: String): Boolean =
+    modelReady && text.isNotBlank()
+
 internal object OfflineWordTranslator {
     private const val TRANSLATION_TIMEOUT_MILLIS = 30_000L
 
@@ -114,7 +117,7 @@ internal object OfflineWordTranslator {
         // Translation never starts a download implicitly. The learner explicitly
         // prepares the optional model from the reading library first.
         val ready = synchronized(lock) { modelReady }
-        if (!ready) {
+        if (!canTranslateWithOfflineModel(ready, text)) {
             finish(null)
             return
         }
