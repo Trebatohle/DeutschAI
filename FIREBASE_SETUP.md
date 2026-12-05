@@ -36,10 +36,10 @@ The client receives access only when the authenticated Firebase UID matches the 
 Deploy the checked-in rules from the repository root with the Firebase CLI:
 
 ```bash
-firebase deploy --only firestore:rules
+firebase deploy --only firestore:rules --project <FIREBASE_PROJECT_ID>
 ```
 
-Alternatively, copy `firestore.rules` into **Firestore Database → Rules** in the Firebase Console and publish it. Do not use open test-mode rules.
+Replace `<FIREBASE_PROJECT_ID>` with the project ID shown in Firebase project settings. Alternatively, copy `firestore.rules` into **Firestore Database → Rules** in the Firebase Console and publish it. Do not use open test-mode rules.
 
 ## 4. How automatic synchronization behaves
 
