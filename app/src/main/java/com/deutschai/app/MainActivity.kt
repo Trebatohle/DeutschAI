@@ -229,6 +229,7 @@ private fun BeatriceHome() {
     var dailyTrainingReturnToOverview by remember { mutableStateOf(false) }
     var showPlacementAssessment by remember { mutableStateOf(false) }
     var showLearningOverview by remember { mutableStateOf(false) }
+    var showStudyDataBackup by remember { mutableStateOf(false) }
     var showWordTools by remember { mutableStateOf(false) }
     var showNumberPractice by remember { mutableStateOf(false) }
     var showLearningHub by remember { mutableStateOf(false) }
@@ -292,6 +293,7 @@ private fun BeatriceHome() {
         dailyTrainingReturnToOverview = false
         showPlacementAssessment = false
         showLearningOverview = false
+        showStudyDataBackup = false
         showWordTools = false
         showNumberPractice = false
         showLearningHub = false
@@ -431,6 +433,15 @@ private fun BeatriceHome() {
                 onboardingPreferences.edit().putBoolean("placement_choice_made_v1", true).apply()
                 showPlacementWelcome = false
             }
+        )
+        return
+    }
+
+    if (showStudyDataBackup) {
+        StudyDataBackupScreen(
+            onBack = { showStudyDataBackup = false; selectedTab = "Knihovna" },
+            onHome = { navigateHome() },
+            onRestored = { refreshLearningMetrics() }
         )
         return
     }
@@ -1274,6 +1285,20 @@ private fun BeatriceHome() {
                                     showVocabularyNotebook = true
                                 }
                             )
+                        }
+                        Card(
+                            onClick = { showStudyDataBackup = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = if (IsDarkTheme) Color(0xFF1A2C24) else Mint)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("Záloha a obnova pokroku", color = ForestText, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text("Ulož výsledky, slovníčky a opakování do souboru nebo je obnov na jiném telefonu.", color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                            }
                         }
                     }
                 }
