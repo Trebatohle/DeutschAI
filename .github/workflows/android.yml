@@ -79,11 +79,17 @@ jobs:
       - name: Report debug APK signing fingerprint
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
-          SHA1="$(keytool -printcert -jarfile "$APK" | awk -F': ' '/SHA1:/{print $2; exit}')"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "Android SDK apksigner was not found."
+            exit 1
+          fi
+          SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/{print $2; exit}')"
           if [ -n "$SHA1" ]; then
             echo "- Debug APK signing certificate SHA-1: `$SHA1`" >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "Could not read the debug APK signing fingerprint."
+            echo "Could not read the debug APK signing fingerprint with apksigner."
+            "$APKSIGNER" verify --print-certs "$APK"
             exit 1
           fi
 
