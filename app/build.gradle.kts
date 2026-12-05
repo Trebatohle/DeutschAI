@@ -22,7 +22,7 @@ android {
     defaultConfig {
         applicationId = "com.deutschai.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
         versionName = providers.gradleProperty("versionName").orElse("0.1.0").get()
 
