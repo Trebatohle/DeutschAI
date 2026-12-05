@@ -1780,4 +1780,11 @@ class ContentQualityTest {
         assertFalse(isOfflineGermanVoice("de", "AT", requiresNetworkConnection = false))
         assertFalse(isOfflineGermanVoice("en", "DE", requiresNetworkConnection = false))
     }
+
+    @Test
+    fun offlineWordTranslationWaitsForExplicitModelPreparation() {
+        assertFalse(canTranslateWithOfflineModel(modelReady = false, text = "Haus"))
+        assertFalse(canTranslateWithOfflineModel(modelReady = true, text = "   "))
+        assertTrue(canTranslateWithOfflineModel(modelReady = true, text = "Haus"))
+    }
 }
